@@ -6,7 +6,12 @@
   <description>TODO: Package description</description>
   <maintainer email="manf0007@algonquinlive.com">aisd</maintainer>
   <license>no license</license>
-
+  
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>python3-pyaudio</depend>
+  <depend>portaudio19-dev</depend>
+  <depend>python3-pip</depend>
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>
