@@ -24,7 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'speaking_node = aisd_speaking.speaking_node:main'
+            'speak = aisd_speaking.speak:main'
         ],
     },
 )
