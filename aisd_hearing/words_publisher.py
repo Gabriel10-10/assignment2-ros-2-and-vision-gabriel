@@ -33,7 +33,7 @@ class WordsPublisher(Node):
         fs = audio_file.getframerate()
         audio_string = audio_file.readframes(-1)
         audio = [struct.unpack("<h", audio_string[i:i+2])[0]
-                 for i in range(0, len(audio_string), 2)]
+            for i in range(0, len(audio_string), 2)]
 
         text = String()
         text.data = self.mystt(fs, msg.data)
@@ -46,9 +46,14 @@ class WordsPublisher(Node):
         return transcription['text'].strip()
 
 def main(args=None):
-   ############################
-   # Place the standard code for a publisher here
-   ############################
+   
+   rclpy.init(args=args)
+   words_publisher = WordsPublisher()
 
+   rclpy.spin(words_publisher)
+
+   rclpy.destroy_node(words_publisher)
+   rclpy.shutdown()
+   
 if __name__ == "__main__":
     main()
