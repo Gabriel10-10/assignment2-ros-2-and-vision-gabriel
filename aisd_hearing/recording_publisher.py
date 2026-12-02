@@ -13,7 +13,9 @@ import audioop
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
-
+import rospy
+from unr_deepspeech.srv import *
+from rospkg import Rospack
 
 THRESHOLD = 500
 CHUNK_SIZE = 1024
@@ -23,7 +25,8 @@ class RecordingPublisher(Node):
     def __init__(self):
         super().__init__('recording_publisher')
         self.publisher_ = self.create_publisher(String, 'recording', 10)
-        self.listening = False
+        self.declare_parameter('audio_path', get_package_share_directory('aisd_hearing')+'/recordings')
+	self.listening = False
         self.create_timer(1,self.listen) # check once per second
 
     def listen(self):
@@ -32,10 +35,9 @@ class RecordingPublisher(Node):
         else:
             self.listening = True
         ##################################
-        # TODO (not required for Assignment 3) Change the audio_path to a parameter
+        # Change the audio_path to a parameter: done
         ##################################
-        audio_path = get_package_share_directory('aisd_hearing')
-        audio_path =  audio_path + "/recordings"
+        audio_path = self.get_parameter('audio_path').value
         device = find_device(sys.argv)
         rate = 16000
         while 1:
@@ -58,7 +60,118 @@ class RecordingPublisher(Node):
 # here in place of this comment
 # You are not required to make those methods part of the
 # RecordingPublsher class definition, but that would be better programming style.
+# Done
 ##############################
+def is_silent(snd_data):
+    "Returns 'True' if below the 'silent' threshold"
+    return max(snd_data) < THRESHOLD
+
+def normalize(snd_data):
+    "Average the volume out"
+    MAXIMUM = 16384
+    times = float(MAXIMUM)/max(abs(i) for i in snd_data)
+
+    r = array('h')
+    for i in snd_data:
+        r.append(int(i*times))
+    return r
+
+def trim(snd_data):
+    "Trim the blank spots at the start and end"
+    def _trim(snd_data):
+        snd_started = False
+        r = array('h')
+
+        for i in snd_data:
+            if not snd_started and abs(i)>THRESHOLD:
+                snd_started = True
+                r.append(i)
+
+            elif snd_started:
+                r.append(i)
+        return r
+
+    # Trim to the left
+    snd_data = _trim(snd_data)
+
+    # Trim to the right
+    snd_data.reverse()
+    snd_data = _trim(snd_data)
+    snd_data.reverse()
+    return snd_data
+
+def add_silence(snd_data, seconds, rate):
+    "Add silence to the start and end of 'snd_data' of length 'seconds' (float)"
+    r = array('h', [0 for i in range(int(seconds*rate))])
+    r.extend(snd_data)
+    r.extend([0 for i in range(int(seconds*rate))])
+    return r
+
+def record(rate, device):
+    """
+    Record a word or words from the microphone and
+    return the data as an array of signed shorts.
+
+    Normalizes the audio, trims silence from the
+    start and end, and pads with 0.5 seconds of
+    blank sound to make sure VLC et al can play
+    it without getting chopped off.
+    """
+    p = pyaudio.PyAudio()
+    stream = p.open(format=FORMAT, channels=1, rate=rate,
+        input=True, output=True, frames_per_buffer=CHUNK_SIZE,
+        input_device_index=device)
+
+    num_silent = 0
+    snd_started = False
+
+    r = array('h')
+
+    while 1:
+        # little endian, signed short
+        snd_data = array('h', stream.read(CHUNK_SIZE, exception_on_overflow=False))
+        if byteorder == 'big':
+            snd_data.byteswap()
+        r.extend(snd_data)
+
+        silent = is_silent(snd_data)
+
+        if silent and snd_started:
+            num_silent += 1
+        elif not silent and not snd_started:
+            snd_started = True
+
+        if snd_started and num_silent > 30:
+            break
+
+    sample_width = p.get_sample_size(FORMAT)
+    stream.stop_stream()
+    stream.close()
+    p.terminate()
+
+    r = normalize(r)
+    r = trim(r)
+    r = add_silence(r, 0.5, rate)
+    return sample_width, r
+
+def record_to_file(path, rate, device):
+    "Records from the microphone and outputs the resulting data to 'path'"
+    sample_width, data = record(rate, device)
+
+    if rate != 16000:
+        data_16GHz = audioop.ratecv(data, sample_width, 1, rate, 16000, None)[0]
+    else:
+        data_16GHz = pack('<' + ('h'*len(data)), *data)
+        
+    wf = wave.open(path, 'wb')
+    wf.setnchannels(1)
+    wf.setsampwidth(sample_width)
+    wf.setframerate(16000)
+    wf.writeframes(data_16GHz)
+    wf.close()
+
+
+
 
 def find_device(args):
     p = pyaudio.PyAudio()
@@ -102,9 +215,15 @@ def find_device(args):
 
     return device
         
+
 def main(args=None):
-   ############################
-   # Place the standard code for a publisher here
-   ############################
+   rclpy.init(args=args)
+
+   recording_publisher = Recording_Publisher()
+   rclpy.spin(recording_publisher)
+
+   recording_publisher.destroy_node()
+   rclpy.shutdown()
+
 if __name__ == "__main__":
     main()
