@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-from ament_index_python.packages import get_package_share_directory 
+from ament_index_python.packages import get_package_share_directory
 from sys import byteorder
 import sys
 from array import array
@@ -26,7 +26,7 @@ class RecordingPublisher(Node):
         super().__init__('recording_publisher')
         self.publisher_ = self.create_publisher(String, 'recording', 10)
         self.declare_parameter('audio_path', get_package_share_directory('aisd_hearing')+'/recordings')
-	self.listening = False
+        self.listening = False
         self.create_timer(1,self.listen) # check once per second
 
     def listen(self):
@@ -49,7 +49,6 @@ class RecordingPublisher(Node):
             except:
                 print("Error recording audio. Check your audio device index.")
                 sys.exit(1)
-        
             msg = String()
             msg.data = audio_file
             self.publisher_.publish(msg)
@@ -162,7 +161,7 @@ def record_to_file(path, rate, device):
         data_16GHz = audioop.ratecv(data, sample_width, 1, rate, 16000, None)[0]
     else:
         data_16GHz = pack('<' + ('h'*len(data)), *data)
-        
+
     wf = wave.open(path, 'wb')
     wf.setnchannels(1)
     wf.setsampwidth(sample_width)
@@ -177,9 +176,9 @@ def find_device(args):
     p = pyaudio.PyAudio()
     info = p.get_host_api_info_by_index(0)
     numdevices = info.get('deviceCount')
-    
+
     device = -1
-    
+
     if len(args) > 1 and args[1] != "--ros-args":
         if args[1] == "-1":
             print("\nListing audio devices and exiting: ")
@@ -196,7 +195,7 @@ def find_device(args):
                 print("Invalid audio device id.")
                 print("usage: ros2 run aisd_hearing recording_publisher [audio_device_index]")
                 sys.exit(1)
-    elif len(args) == 1 or (len(args) > 1 and args[1] == "--ros-args"): # search for default device        
+    elif len(args) == 1 or (len(args) > 1 and args[1] == "--ros-args"): # search for default device
         for i in range(0, numdevices):
              if (p.get_device_info_by_host_api_device_index(0, i).get('maxInputChannels')) > 0:
                  if p.get_device_info_by_host_api_device_index(0, i).get('name') == 'default':
@@ -214,7 +213,7 @@ def find_device(args):
         sys.exit(1)
 
     return device
-        
+
 
 def main(args=None):
    rclpy.init(args=args)
